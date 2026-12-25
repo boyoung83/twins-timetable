@@ -395,7 +395,11 @@ const WEEK_WIN = [
   // 금요일
   [ ev('태권도','tkd','14:30','15:20'),
     ev('영어학원','eng','15:40','17:50','','A') ],
-].map((day,i) => [...day, care(i)]); // 저녁 돌봄은 매일 (없는 날은 OVERRIDE)
+].map((day,i) => [
+  ev('돌봄교실','carecl','10:00','14:00'), // 학교 돌봄교실 — 주간표에선 이 구간을 한 줄로 접어요 (FOLD)
+  ...day,
+  care(i), // 저녁 돌봄은 매일 (없는 날은 OVERRIDE)
+]);
 // 1/18 주부터 유준이 — 에이블리 화·목 2:10 / 수 4:40, 피아노 월·금 4:40, 미술/수학 월·수·금 3:30 (둘 중 미정).
 const WEEK_WIN2 = WEEK_WIN.map((day,i) => i%2 ? [
   ...day.map(e => e.n==='피아노' ? {...e, w:'A'} : e),
@@ -430,6 +434,7 @@ const SCHEDULES = [
       '🥋 태권도: 월·수·금 2:30~3:20 · ⚽ 축구: 화·목 3:30~5:20 · 🏊 수영: 화 7:30~9:10',
       WHO==='A' ? '🔤 영어학원: 월·수·금 3:40~5:50 · 🎹 피아노: 화·목 2:30~3:30'
                 : '🎹 피아노: 화·목 2:30~3:30 · 🔤 영어학원(에이블리)은 1/18(월) 주부터 가요',
+      '🏫 돌봄교실: 매일 10:00~2:00',
       CARE_JAN + ' (2월은 예상)' ]; } },
   { from:new Date(2027,0,18), label:'겨울방학', head:'1학년 겨울방학 · 매주 반복', week:WEEK_WIN2,
     get notes(){ const n = SCHEDULES[2].notes; return WHO==='A' ? n : [ n[0],
@@ -727,10 +732,18 @@ function renderDay(){
 // 그 일정이 안 보이면 안 되니까 자동으로 더 이른 시각부터 그려요. (여름방학 시간표 등)
 const GBASE = T('12:00'), GEND = T('21:30');
 function gridStart(locs){
-  const hidden = locs.flatMap(l=>l.events||[]).filter(e=>e.e<=GBASE);
+  const hidden = locs.flatMap(l=>l.events||[]).filter(e=>e.e<=GBASE || isFold(e));
   return hidden.length ? Math.floor(Math.min(...hidden.map(e=>e.s))/60)*60 : GBASE;
 }
 const PXM = 1.05; // px per minute
+// 겨울방학 주간표는 10:00~2:00이 매일 돌봄교실이라 한 줄 높이로 접어요
+const FOLD = {s:600, e:840, h:36};
+const isFold = e => e.n==='돌봄교실' && e.s===FOLD.s && e.e===FOLD.e;
+const canFold = locs => {
+  const days = locs.filter(l => l.type==='day' && (l.events||[]).length);
+  return days.length>0 && days.every(l => l.events.some(isFold)
+    && l.events.every(e => isFold(e) || e.e<=FOLD.s || e.s>=FOLD.e));
+};
 
 function lanes(events){
   // 15분 이상 겹치는 일정만 좌/우 반반 (10분짜리 살짝 겹침은 전체 폭 유지)
@@ -774,12 +787,19 @@ function renderWeek(){
   }
   head.innerHTML = hh;
 
-  const H = (GEND-GSTART)*PXM;
+  // 분 → 화면 위치 (접힌 구간은 FOLD.h 높이로 줄여요)
+  const fold = canFold(locs);
+  const cut = (FOLD.e-FOLD.s)*PXM - FOLD.h;
+  const Y = m => !fold || m<=FOLD.s ? (m-GSTART)*PXM
+    : m>=FOLD.e ? (m-GSTART)*PXM - cut
+    : (FOLD.s-GSTART)*PXM + (m-FOLD.s)/(FOLD.e-FOLD.s)*FOLD.h;
+  const hidden = m => fold && m>FOLD.s && m<FOLD.e;
+  const H = Y(GEND);
   const body = document.getElementById('gridBody');
   // 시간축
   let tcol = `<div class="gtime" style="height:${H}px">`;
   for(let m=GSTART; m<=GEND-30; m+=60){
-    tcol += `<span style="top:${(m-GSTART)*PXM}px">${fmt(m)}</span>`;
+    if(!hidden(m)) tcol += `<span style="top:${Y(m)}px">${fmt(m)}</span>`;
   }
   tcol += '</div>';
 
@@ -792,7 +812,7 @@ function renderWeek(){
     const dLabel = (d.getMonth()+1)+'/'+d.getDate()+'('+DOW[d.getDay()]+')';
     let col = `<div class="gcol" style="height:${H}px">`;
     for(let m=GSTART+60; m<GEND; m+=60){
-      col += `<div class="hline" style="top:${(m-GSTART)*PXM}px"></div>`;
+      if(!hidden(m)) col += `<div class="hline" style="top:${Y(m)}px"></div>`;
     }
     if(loc.type==='holiday'){
       col += `<div class="holcol"><span>🎉 ${loc.name} 🎉</span></div>`;
@@ -804,8 +824,8 @@ function renderWeek(){
       lanes(loc.events||[]).forEach(({e,lane})=>{
         if(e.e<=GSTART) return;
         const col_ = C[e.c];
-        const rawTop=(e.s-GSTART)*PXM;
-        const top=Math.max(0,rawTop), h=Math.max(20,(e.e-GSTART)*PXM-top-2);
+        const rawTop=Y(e.s);
+        const top=Math.max(0,rawTop), h=Math.max(20,Y(e.e)-top-2);
         const clip = rawTop<0 ? ' clip' : '';
         const bd = col_.bd ? `border:1px solid ${col_.bd};` : '';
         const laneCls = lane===-1 ? '' : (lane===0?'lane0':'lane1');
@@ -827,7 +847,7 @@ function renderWeek(){
     if(isT){
       const nowMin = today.getHours()*60+today.getMinutes();
       if(nowMin>=GSTART && nowMin<=GEND){
-        col += `<div class="nowline" style="top:${(nowMin-GSTART)*PXM}px;left:0;right:0"></div>`;
+        col += `<div class="nowline" style="top:${Y(nowMin)}px;left:0;right:0"></div>`;
       }
     }
     col += '</div>';
