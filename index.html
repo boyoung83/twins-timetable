@@ -573,7 +573,8 @@ const OVERRIDE = {
   '2026-12-24': {drop:['축구','피아노'], add:[ev('피아노','piano','14:30','15:30'), soccer()], note:'피아노 2:30~3:30, 축구 3:30~5:20이에요'},
   // 연말 학원 방학
   '2026-12-29': {drop:['축구','피아노'], add:[ev('돌봄교실','carecl','14:20','16:10'), ev('피아노','piano','16:30','17:30')], note:'축구 방학이에요 · 돌봄교실 4:10까지, 피아노는 4:30~5:30'},
-  '2026-12-31': {drop:['축구','피아노','돌봄'], note:'축구·피아노 방학 · 저녁 돌봄 없어요'},
+  '2026-12-31': {drop:['축구','피아노','돌봄'], note:'축구·피아노 방학 · 저녁 돌봄 없어요',
+    J:{add:[ev('수학 레벨테스트','extra','14:40','15:40')], note:'수학학원 레벨테스트 2:40 (끝나는 시간은 예상)'}},
   '2027-01-01': {holiday:'신정'},
   // 1~2학년 감축기 (1/5~1/7): 수업이 일찍 끝나 12:50~1:30 추가 맞춤형 프로그램 운영
   '2027-01-05': {drop:['학교'], add:[ev('학교','school','9:00','12:50','4교시'), ev('맞춤형교실','club','12:50','13:30','추가')],
@@ -842,7 +843,7 @@ function renderWeek(){
         const fs = half ? (nm.length<=4?8.6:7.2)
                         : (nm.length<=4?10.5:nm.length<=5?9.4:8.6);
         col += `<div class="blk ${laneCls}${clip}" style="top:${top}px;height:${h}px;background:${col_.bg};color:${col_.fg};${bd}">
-          <div class="bn${nm.length>9?" long":""}" style="font-size:${fs}px">${nm}</div>
+          <div class="bn${nm.length>7?" long":""}" style="font-size:${fs}px">${nm}</div>
           ${showTime?`<div class="bt">${fmt(e.s)}~${fmt(e.e)}</div>`:''}
           ${e.b?`<div class="bb">${e.b}</div>`:''}
         </div>`;
