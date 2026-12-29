@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#6C63C7">
+<title>우리집 시간표</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<!--
+  부모용 한 화면. 시간표 데이터는 여기 없어요 —
+  유준·유안 앱(index.html)과 유정 앱(../yj-timetable/)을 숨은 iframe 으로 열어 locate() 를 그대로 읽어요.
+  그래서 두 앱만 고치면 이 화면도 같이 바뀌어요.
+-->
+<style>
+:root{--bg:#F5F4FB; --card:#fff; --ink:#2F2B52; --sub:#6F6B8E; --line:#E9E6F5; --main:#6C63C7; --now:#E5484D}
+*{margin:0;padding:0;box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{font-family:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif; background:var(--bg); color:var(--ink); min-height:100vh; padding-bottom:28px}
+button{font:inherit; color:inherit; border:0; background:none; cursor:pointer}
+button:focus-visible{outline:3px solid #B9B3EE; outline-offset:2px}
+.jua{font-family:'Jua','Noto Sans KR',sans-serif; font-weight:400}
+.hidden{display:none!important}
+.wrap{max-width:640px; margin:0 auto; padding:0 12px}
+header{background:linear-gradient(150deg,#8B83DD,#6C63C7); color:#fff; padding:16px 0 40px; border-radius:0 0 24px 24px}
+header h1{font-size:22px; padding:0 6px}
+.tabs{display:flex; gap:6px; background:var(--card); border-radius:16px; padding:5px; margin-top:-26px; box-shadow:0 6px 18px rgba(80,70,160,.16)}
+.tabs button{flex:1; min-height:42px; border-radius:12px; color:var(--sub); font-weight:700}
+.tabs button.on{background:var(--main); color:#fff}
+.nav{display:flex; align-items:center; gap:8px; margin:14px 0 10px}
+.nav .arrow,.nav .go{height:40px; min-width:42px; background:var(--card); border-radius:12px; box-shadow:0 2px 8px rgba(80,70,160,.1)}
+.nav .go{padding:0 12px; background:#FFE08A; font-weight:700; font-size:13px}
+.nav .go:disabled{opacity:.45}
+.nav .mid{flex:1; text-align:center; font-size:20px}
+.three{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px}
+.st{background:var(--card); border-radius:14px; padding:10px 9px; border-top:4px solid var(--k); box-shadow:0 2px 8px rgba(80,70,160,.08)}
+.st .who{font-size:15px}
+.st .lb{font-size:11px; color:var(--sub); margin-top:5px}
+.st .big{font-size:14.5px; font-weight:700; line-height:1.25; word-break:keep-all}
+.st .t{font-size:12px; color:var(--sub); font-variant-numeric:tabular-nums}
+.st.live .lb:first-of-type{color:var(--now); font-weight:700}
+.board{background:var(--card); border-radius:16px; padding:10px 8px 10px 0; margin-top:10px; box-shadow:0 2px 10px rgba(80,70,160,.08)}
+.heads,.cols{display:grid; grid-template-columns:36px repeat(3,minmax(0,1fr)); gap:4px}
+.heads div{text-align:center; font-size:14px; padding-bottom:6px; color:var(--kd)}
+.cols{position:relative}
+.axis,.col{position:relative}
+.axis span{position:absolute; right:3px; transform:translateY(-50%); font-size:10.5px; color:var(--sub); font-variant-numeric:tabular-nums}
+.axis span.first{transform:none}
+.col{background:#FAF9FE; border-radius:10px}
+.hl{position:absolute; left:0; right:0; height:1px; background:var(--line)}
+.ev{position:absolute; left:1px; right:1px; border-radius:8px; padding:3px 4px; overflow:hidden; text-align:center; line-height:1.2; box-shadow:0 0 0 1px rgba(255,255,255,.9)}
+.ev b{display:block; font-size:12px; font-weight:700; word-break:keep-all}
+.ev b.s{font-size:10.5px}
+.ev i{display:block; font-style:normal; font-size:10.5px; font-variant-numeric:tabular-nums; letter-spacing:-.2px}
+.ev em{font-style:normal; font-size:9.5px; font-weight:700; background:var(--now); color:#fff; border-radius:9px; padding:0 5px; display:block; width:max-content; margin:1px auto 0}
+.ev.past{opacity:.45}
+.off{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; font-size:13px; color:var(--sub); padding:6px; word-break:keep-all}
+.nowl{position:absolute; left:34px; right:0; height:2px; background:var(--now); z-index:3; pointer-events:none}
+.nowl::before{content:''; position:absolute; left:-4px; top:-4px; width:10px; height:10px; border-radius:50%; background:var(--now)}
+.notes{margin-top:12px; font-size:13px; line-height:1.55; color:#4B476E}
+.notes p{padding:3px 4px}
+.msg{background:var(--card); border-radius:16px; padding:36px 16px; text-align:center; margin-top:10px; line-height:1.6}
+.kids{display:flex; gap:6px; margin-top:12px}
+.kids button{flex:1; min-height:42px; border-radius:12px; background:var(--card); font-size:16px; color:var(--sub)}
+.kids button.on{background:var(--kd); color:#fff}
+iframe{border:0; width:100%; display:block}
+#frames{margin-top:4px}
+#frames.off-screen{position:absolute; left:-9999px; top:0; width:360px; height:10px; overflow:hidden}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1 class="jua">🏠 우리집 시간표</h1></div></header>
+<div class="wrap">
+  <div class="tabs"><button id="tDay" class="on">오늘</button><button id="tWeek">주간</button></div>
+
+  <main id="day">
+    <div class="nav">
+      <button class="arrow" id="prev" aria-label="전날">◀</button>
+      <div class="mid jua" id="title"></div>
+      <button class="arrow" id="next" aria-label="다음날">▶</button>
+      <button class="go" id="go">오늘</button>
+    </div>
+    <div id="body"><div class="msg">시간표를 불러오는 중이에요…</div></div>
+  </main>
+
+  <div class="kids hidden" id="kids"></div>
+</div>
+<div class="wrap" style="padding:0;max-width:664px"><div id="frames" class="off-screen"></div></div>
+
+<script>
+const q = new URLSearchParams(location.search);
+const $ = id => document.getElementById(id);
+const pass = q.get('d') ? '?d='+encodeURIComponent(q.get('d')) : '';
+const KIDS = [
+  {id:'Y', name:'유정', app:'yj',    k:'#5EAEE0', kd:'#2F6DB5'},
+  {id:'J', name:'유준', app:'twins', k:'#2FA37A', kd:'#23805F'},
+  {id:'A', name:'유안', app:'twins', k:'#F08A3C', kd:'#B85A12'},
+];
+const SRC = {twins:'./index.html', yj:'../yj-timetable/index.html'};
+const F = {};
+const PX = 1, END = 21*60+30;
+const DOW = '일월화수목금토';
+const NOW = () => q.get('d') ? new Date(q.get('d').includes('T') ? q.get('d') : q.get('d')+'T00:00:00') : new Date();
+const strip = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const same = (a,b) => +strip(a)===+strip(b);
+const hm = m => (Math.floor(m/60)+11)%12+1+':'+String(m%60).padStart(2,'0');
+let cur = strip(NOW()), kid = 'Y', bornAt = Date.now();
+
+// 각 앱의 하루 일정을 그대로 가져오기
+function dayOf(k, d){
+  const w = F[k.app].contentWindow;
+  if(k.app==='twins') w.eval(`WHO='${k.id}'`);
+  const l = w.locate(d);
+  return {...l, colors:w.eval('C'), extra:w.parentNote ? w.parentNote(d) : '',
+    events:[...(l.events||[])].sort((a,b)=>a.s-b.s)};
+}
+
+function status(k, l, today, now){
+  const nm = e => e.n.replace(' 특강','');
+  let live = false, h = '';
+  const row = (lb,big,t) => `<div class="lb">${lb}</div><div class="big">${big}</div>${t?`<div class="t">${t}</div>`:''}`;
+  if(l.type!=='day') h = row('쉬는 날', l.name || '일정 없음');
+  else if(!l.events.length) h = row('일정', '없음');
+  else if(!today){
+    const last = l.events.reduce((a,b)=>b.e>a.e?b:a);
+    h = row('첫 일정', nm(l.events[0]), hm(l.events[0].s)) + row('마지막', nm(last), '~'+hm(last.e));
+  } else {
+    const on = l.events.filter(e => e.s<=now && now<e.e).pop(), nx = l.events.find(e => e.s>now);
+    if(on){ live = true; h += row('지금', nm(on), '~'+hm(on.e)); }
+    else if(nx) h += row('지금', '비는 시간');
+    if(nx) h += row('다음', nm(nx), `${hm(nx.s)} (${nx.s-now<60 ? nx.s-now+'분' : Math.floor((nx.s-now)/60)+'시간'+((nx.s-now)%60?' '+(nx.s-now)%60+'분':'')} 뒤)`);
+    else h += on ? row('다음', '없음') : row('오늘 일정', '끝!');
+  }
+  return `<div class="st ${live?'live':''}" style="--k:${k.k}"><div class="who jua">${k.name}</div>${h}</div>`;
+}
+
+function renderDay(){
+  const t = NOW(), today = same(cur,t), now = t.getHours()*60+t.getMinutes();
+  $('title').textContent = `${cur.getMonth()+1}/${cur.getDate()} (${DOW[cur.getDay()]})`;
+  $('go').disabled = today;
+  const L = KIDS.map(k => dayOf(k,cur));
+  if(L.every(l => l.type==='weekend')){ $('body').innerHTML = '<div class="msg">😴 주말이에요<br>세 아이 모두 일정이 없어요</div>'; return; }
+  if(L.every(l => l.type==='before')){ $('body').innerHTML = '<div class="msg">📅 이 날짜는 시간표가 없어요</div>'; return; }
+
+  if(L.every(l => l.type!=='day')){
+    $('body').innerHTML = `<div class="three">${KIDS.map((k,i)=>status(k,L[i],today,now)).join('')}</div><div class="msg">🎉 세 아이 모두 쉬는 날이에요</div>`;
+    return;
+  }
+  // 오전에 학교만 있으면 12시부터, 다른 일정이 있으면 그 시각부터
+  const early = L.flatMap(l => l.events).filter(e => e.s<720 && e.n!=='학교').map(e => e.s);
+  const S = early.length ? Math.floor(Math.min(...early)/60)*60 : 720;
+  const last = Math.max(END, ...L.flatMap(l => l.events).map(e => e.e)), H = (last-S)*PX;
+  let ax = '', hl = '';
+  for(let m=S; m<last; m+=60){
+    ax += `<span class="${m===S?'first':''}" style="top:${(m-S)*PX}px">${hm(m)}</span>`;
+    if(m>S) hl += `<div class="hl" style="top:${(m-S)*PX}px"></div>`;
+  }
+  const cols = L.map(l => {
+    if(l.type!=='day') return `<div class="col" style="height:${H}px"><div class="off">🎉<br>${l.name||'일정 없음'}</div></div>`;
+    if(!l.events.length) return `<div class="col" style="height:${H}px"><div class="off">일정 없음</div></div>`;
+    return `<div class="col" style="height:${H}px">${hl}` + l.events.filter(e => e.e>S).map(e => {
+      const c = l.colors[e.c], top = Math.max(0,(e.s-S)*PX), h = (e.e-S)*PX-top-2;
+      const n = e.n.replace(' 특강',''), sp = n!==e.n;
+      return `<div class="ev ${today && now>=e.e?'past':''}" style="top:${top}px;height:${h}px;background:${c.bg};color:${c.fg};${c.bd?`border:1px solid ${c.bd}`:''}">
+        <b class="${n.length>6?'s':''}">${n}</b><i>${hm(e.s)}~${hm(e.e)}</i>${sp&&h>=44?'<em>특강</em>':''}</div>`;
+    }).join('') + '</div>';
+  }).join('');
+  const nl = today && now>=S && now<=last ? `<div class="nowl" style="top:${(now-S)*PX}px"></div>` : '';
+
+  // 메모: 같은 내용이면 아이 이름을 묶어서
+  const g = new Map();
+  L.forEach((l,i) => [l.note && '📌 '+l.note, l.extra].filter(Boolean).forEach(n => g.set(n, [...(g.get(n)||[]), KIDS[i].name])));
+  const notes = [...g].map(([n,w]) => `<p><b>${w.length===3?'모두':w.join('·')}</b> ${n}</p>`).join('');
+
+  $('body').innerHTML = `<div class="three">${KIDS.map((k,i)=>status(k,L[i],today,now)).join('')}</div>
+    <div class="board"><div class="heads"><span></span>${KIDS.map(k=>`<div class="jua" style="--kd:${k.kd}">${k.name}</div>`).join('')}</div>
+    <div class="cols"><div class="axis" style="height:${H}px">${ax}</div>${cols}${nl}</div></div>
+    ${notes?`<div class="notes">${notes}</div>`:''}`;
+}
+
+// ---------- 주간: 원래 앱의 주간표를 그대로 보여줘요 ----------
+const EMBED = `header,.tabs,.whobar,footer,#viewToday{display:none!important}
+  body{min-height:0!important;padding-bottom:8px!important;background:transparent!important}`;
+function fit(){
+  const f = F[KIDS.find(k=>k.id===kid).app];
+  f.style.height = f.contentDocument.body.scrollHeight+'px';
+}
+function renderWeek(monday){
+  const k = KIDS.find(x=>x.id===kid);
+  $('kids').innerHTML = KIDS.map(x=>`<button data-k="${x.id}" class="jua ${x.id===kid?'on':''}" style="--kd:${x.kd}">${x.name}</button>`).join('');
+  Object.entries(F).forEach(([a,f]) => f.classList.toggle('hidden', a!==k.app));
+  const w = F[k.app].contentWindow;
+  if(monday) w.eval(`weekStart=new Date(${monday.getFullYear()},${monday.getMonth()},${monday.getDate()})`);
+  if(k.app==='twins') w.eval(`WHO='${k.id}'`);
+  w.renderWeek(); fit();
+}
+$('kids').onclick = ev => {
+  const b = ev.target.closest('button'); if(!b) return;
+  const m = F[KIDS.find(k=>k.id===kid).app].contentWindow.eval('weekStart');
+  kid = b.dataset.k; renderWeek(m);
+};
+function show(week){
+  $('tDay').classList.toggle('on',!week); $('tWeek').classList.toggle('on',week);
+  $('day').classList.toggle('hidden',week); $('kids').classList.toggle('hidden',!week);
+  $('frames').classList.toggle('off-screen',!week);
+  if(week){
+    // 보고 있던 날짜가 있는 주로 (주말이면 다음 주)
+    const d = new Date(cur), g = d.getDay(); d.setDate(d.getDate() + (g===0?1:g===6?2:1-g));
+    renderWeek(d);
+  } else renderDay();
+}
+$('tDay').onclick = () => show(false);
+$('tWeek').onclick = () => show(true);
+const move = n => { cur = new Date(cur.getFullYear(),cur.getMonth(),cur.getDate()+n); renderDay(); };
+$('prev').onclick = () => move(-1);
+$('next').onclick = () => move(1);
+$('go').onclick = () => { cur = strip(NOW()); renderDay(); };
+
+function load(app){
+  return new Promise((ok,no) => {
+    const f = document.createElement('iframe');
+    f.title = app==='yj' ? '유정 주간표' : '유준·유안 주간표'; f.scrolling = 'no';
+    f.onload = () => {
+      try{
+        if(typeof f.contentWindow.locate!=='function') throw 0;
+        const st = f.contentDocument.createElement('style'); st.textContent = EMBED; f.contentDocument.head.append(st);
+        f.contentDocument.getElementById('tabWeek').click();
+        f.contentWindow.addEventListener('click', () => setTimeout(fit,0));
+        ok();
+      }catch(e){ no(e); }
+    };
+    f.src = SRC[app]+pass; F[app] = f; $('frames').append(f);
+  });
+}
+Promise.all([load('twins'),load('yj')]).then(() => {
+  show(q.get('tab')==='week');
+  setInterval(() => { if(!$('day').classList.contains('hidden')) renderDay(); }, 60000);
+  addEventListener('resize', () => { if($('day').classList.contains('hidden')) fit(); });
+}).catch(() => { $('body').innerHTML = '<div class="msg">시간표를 못 불러왔어요 😢<br>인터넷을 확인하고 새로고침해 주세요</div>'; });
+// 바로가기로 다시 열었을 때 오래된 화면이면 새로 불러오기
+document.addEventListener('visibilitychange', () => { if(!document.hidden && Date.now()-bornAt>20*60000) location.reload(); });
+</script>
+</body>
+</html>
