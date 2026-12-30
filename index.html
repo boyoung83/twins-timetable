@@ -300,6 +300,7 @@ const C = {
   swim:  {bg:'#2E9BBF', fg:'#FFFFFF'},
   piano: {bg:'#FDE7D2', fg:'#C2701E'},
   care:  {bg:'#F08A3C', fg:'#FFFFFF'},
+  mom:   {bg:'#FFE3EC', fg:'#B3345F', bd:'#F29BB7'}, // 화요일 엄마 일찍퇴근
   extra: {bg:'#FBD3DF', fg:'#A83A62'},
 };
 // n:이름, c:분류, s~e:시간, b:작은 뱃지(선택)
@@ -357,9 +358,9 @@ const CLUB_NOTE   = '🧩 맞춤형교실: 월·금 1:40~2:20';
 // 유준이는 1/18(월)부터 에이블리로 영어학원을 옮겨요. 1/4~1/15에는 영어 없이 쉬어요.
 // 피아노는 1/15까지 유안이와 같이 화·목 3:00. 원래 영어(월·수·금)는 유안이만.
 const able = (s,e) => ev('영어학원','eng',s,e,'에이블리','J');
-// 1월부터 저녁 돌봄은 월·수·금 6:00~8:00 / 목 6:30~8:30, 화요일은 없음.
+// 1월부터 저녁 돌봄은 월·수·금 6:00~8:00 / 목 6:30~8:30, 화요일은 엄마 일찍퇴근 (축구 끝~수영 전).
 const CARE_JAN = '🧡 돌봄: 월·수·금 6:00~8:00 / 목 6:30~8:30 · 화요일은 엄마·아빠 💕';
-const care = i => i===1 ? null : i===3 ? ev('돌봄','care','18:30','20:30') : ev('돌봄','care','18:00','20:00'); // i: 0=월 … 4=금
+const care = i => i===1 ? ev('엄마 일찍퇴근','mom','18:20','19:30') : i===3 ? ev('돌봄','care','18:30','20:30') : ev('돌봄','care','18:00','20:00'); // i: 0=월 … 4=금
 // 축구: 12월은 화·목 3:30~5:20, 1/5(화)부터 4:20~6:20.
 const soccerWin = () => ev('축구','soccer','16:20','18:20');
 const soccer = () => ev('축구','soccer','15:30','17:20');
@@ -858,7 +859,7 @@ function renderWeek(){
         const fs = half ? (nm.length<=4?8.6:7.2)
                         : (nm.length<=4?10.5:nm.length<=5?9.4:8.6);
         col += `<div class="blk ${laneCls}${clip}" style="top:${top}px;height:${h}px;background:${col_.bg};color:${col_.fg};${bd}">
-          <div class="bn${nm.length>7?" long":""}" style="font-size:${fs}px">${nm}</div>
+          <div class="bn${nm.length>7||e.c==="mom"?" long":""}" style="font-size:${fs}px">${nm}</div>
           ${showTime?`<div class="bt">${fmt(e.s)}~${fmt(e.e)}</div>`:''}
           ${e.b?`<div class="bb">${e.b}</div>`:''}
         </div>`;
