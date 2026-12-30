@@ -371,7 +371,7 @@ const WEEK_JAN = WEEK_SEM.map((day,i) => {
                   : e.n==='축구' ? soccerWin()
                   : e.n==='피아노' ? ev('피아노','piano','15:00','16:00')
                   : e.n==='영어학원' ? {...e, w:'A'} : e),
-    ...(i%2 ? [] : [artMath()]), // 월·수·금
+    ...(i%2 ? [ev('돌봄교실','carecl','14:20','14:45')] : [artMath()]), // 화·목은 방과후 끝나고 2:45까지 / 월·수·금은 미술·수학
   ];
 });
 
@@ -397,7 +397,7 @@ const WEEK_WIN = [
   [ ev('태권도','tkd','14:30','15:20'),
     ev('영어학원','eng','15:40','17:50','','A') ],
 ].map((day,i) => [
-  ev('돌봄교실','carecl','10:00','14:00'), // 학교 돌봄교실 — 주간표에선 이 구간을 한 줄로 접어요 (FOLD)
+  ev('돌봄교실','carecl','10:00','14:45'), // 학교 돌봄교실 — 실제 시작·끝은 fitCare(), 주간표에선 10~2시를 접어요 (FOLD)
   ...day,
   ...(i%2 ? [] : [artMath()]), // 월·수·금 (유준이만)
   ...(i===0 || i===4 ? [ev('피아노','piano','16:50','17:50','','J')] : []), // 유준이 피아노는 월·금
@@ -422,13 +422,14 @@ const SCHEDULES = [
       CLUB_NOTE,
       CARE_NOTE ] },
   { from:new Date(2027,0,4), label:'2학기', head:'1학년 2학기 · 매주 반복', week:WEEK_JAN,
-    get notes(){ return WHO==='A' ? SCHEDULES[0].notes.map(n => n===CARE_NOTE ? CARE_JAN : n.replace('축구: 화·목 2:30~4:15','축구: 화·목 4:20~6:20').replace('피아노: 화·목 4:30~5:30','피아노: 화·목 3:00~4:00')) : [
+    get notes(){ return WHO==='A' ? SCHEDULES[0].notes.map(n => n===CARE_NOTE ? '🏫 돌봄교실: 화·목 2:20~2:45<br>'+CARE_JAN : n.replace('축구: 화·목 2:30~4:15','축구: 화·목 4:20~6:20').replace('피아노: 화·목 4:30~5:30','피아노: 화·목 3:00~4:00')) : [
       SCHOOL_NOTE,
       '🥋 태권도: 월·수·금 2:30~3:20 · ⚽ 축구: 화·목 4:20~6:20 · 🏊 수영: 화 7:30~9:10',
       '🔤 영어학원(에이블리)은 1/19(화)부터 가요',
       '🎨 아트조이 미술 or 콩나물 수학: 월·수·금 3:30~4:30',
       '🎹 피아노: 화·목 3:00~4:00',
       CLUB_NOTE,
+      '🏫 돌봄교실: 화·목 2:20~2:45',
       '🧡 돌봄: 월·수·금 6:00~8:00 / 목 6:30~8:30 · 화요일은 엄마·아빠 💕' ]; } },
   { from:WIN_START, label:'겨울방학', head:'1학년 겨울방학 · 매주 반복', week:WEEK_WIN,
     // 아이마다 안내문이 달라서 볼 때마다 새로 만들어요
@@ -437,7 +438,7 @@ const SCHEDULES = [
       WHO==='A' ? '🔤 영어학원: 월·수·금 3:40~5:50 · 🎹 피아노: 화·목 3:00~4:00'
                 : '🎹 피아노: 월·금 4:50~5:50 · 🔤 영어학원(에이블리)은 1/19(화)부터 가요',
       ...(WHO==='A' ? [] : ['🎨 아트조이 미술 or 콩나물 수학: 월·수·금 3:30~4:30']),
-      '🏫 돌봄교실: 매일 10:00~2:00',
+      '🏫 돌봄교실: 1월은 방과후 끝나고(9:40), 2월은 10:00부터 → 화·목 2:45까지 / 월·수·금은 태권도 가는 2:30까지',
       CARE_JAN + ' (2월은 예상)' ]; } },
   { from:new Date(2027,0,18), label:'겨울방학', head:'1학년 겨울방학 · 매주 반복', week:WEEK_WIN2,
     get notes(){ const n = SCHEDULES[2].notes; return WHO==='A' ? n : [ n[0],
@@ -610,6 +611,13 @@ const mondayOf = d => {
 };
 
 // 날짜 → {type:'day'|'weekend'|'holiday'|'before', ...}
+// 방학 돌봄교실: 방과후가 있으면 끝나는 시각부터, 2:45까지 (태권도 가는 날은 2:30까지)
+function fitCare(events){
+  const club = events.filter(e => e.e<=600);
+  const tkd = events.find(e => e.n==='태권도');
+  return events.map(e => e.n!=='돌봄교실' ? e : {...e,
+    s: club.length ? Math.max(...club.map(x=>x.e)) : e.s, e: tkd ? Math.min(e.e,tkd.s) : e.e});
+}
 function locate(d){
   const o = OVERRIDE[key(d)];
   const dow = d.getDay();
@@ -644,6 +652,7 @@ function locate(d){
       if(x.add)  events = [...events, ...x.add];
     }
   }
+  if(ymd(d)>=ymd(WIN_START)) events = fitCare(events);
   return {type:'day', events:forWho(events), sched:sc, note:exs.map(x=>x.note).filter(Boolean).join(' · ')};
 }
 
@@ -751,7 +760,7 @@ function gridStart(locs){
 const PXM = 1.05; // px per minute
 // 겨울방학 주간표는 10:00~2:00이 매일 돌봄교실이라 한 줄 높이로 접어요
 const FOLD = {s:600, e:840, h:36};
-const isFold = e => e.n==='돌봄교실' && e.s===FOLD.s && e.e===FOLD.e;
+const isFold = e => e.n==='돌봄교실' && e.s<=FOLD.s && e.e>=FOLD.e;
 const canFold = locs => {
   const days = locs.filter(l => l.type==='day' && (l.events||[]).length);
   return days.length>0 && days.every(l => l.events.some(isFold)
